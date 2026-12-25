@@ -1,0 +1,67 @@
+{
+  "description": "Synthetic 5-minute product engineering sync used to evaluate ClipSage RAG retrieval (Hit@k and MRR). Not derived from a real recording.",
+  "segments": [
+    {
+      "start": 0.0,
+      "end": 18.0,
+      "text": "Welcome everyone to the weekly platform sync. Today we will review the checkout latency fix, database migration plan, onboarding redesign, mobile crash reports, and Q2 hiring."
+    },
+    {
+      "start": 42.0,
+      "end": 68.0,
+      "text": "First topic is checkout latency. After enabling Redis caching for shipping quotes, p95 checkout time dropped significantly. Priya confirmed the rollout is live for twenty percent of traffic and will expand to one hundred percent on Thursday."
+    },
+    {
+      "start": 95.0,
+      "end": 124.0,
+      "text": "Next is the database migration. We decided to move analytics events from SQLite to PostgreSQL before the end of April. Marcus owns writing the backfill script and running a dry run on staging next Monday."
+    },
+    {
+      "start": 152.0,
+      "end": 180.0,
+      "text": "On the onboarding redesign, the design team proposed cutting the signup form from five steps down to two steps. Ananya raised an open question about whether removing the company size field affects sales routing."
+    },
+    {
+      "start": 210.0,
+      "end": 238.0,
+      "text": "For mobile crash reports, iOS version 3.4 had a startup crash caused by a stale local cache key. Dev shipped a hotfix behind build 3.4.1 and Apple approved it this morning."
+    },
+    {
+      "start": 265.0,
+      "end": 292.0,
+      "text": "Finally, Q2 hiring. Leadership approved two backend engineer roles focused on distributed systems and one product designer. Interviews begin the first week of May."
+    }
+  ],
+  "questions": [
+    {
+      "question": "When will the Redis caching rollout expand to all traffic?",
+      "expected_keyword": "Thursday",
+      "expected_start_seconds": 42.0
+    },
+    {
+      "question": "Which database are we migrating analytics events to?",
+      "expected_keyword": "PostgreSQL",
+      "expected_start_seconds": 95.0
+    },
+    {
+      "question": "Who owns writing the database backfill script?",
+      "expected_keyword": "Marcus",
+      "expected_start_seconds": 95.0
+    },
+    {
+      "question": "What open question did Ananya raise about onboarding?",
+      "expected_keyword": "sales routing",
+      "expected_start_seconds": 152.0
+    },
+    {
+      "question": "What caused the iOS 3.4 startup crash?",
+      "expected_keyword": "stale local cache key",
+      "expected_start_seconds": 210.0
+    },
+    {
+      "question": "How many backend engineer roles were approved for Q2?",
+      "expected_keyword": "two backend engineer",
+      "expected_start_seconds": 265.0
+    }
+  ]
+}

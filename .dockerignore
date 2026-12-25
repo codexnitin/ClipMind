@@ -1,0 +1,31 @@
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# Git & caches
+.git
+.github
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+
+# Local runtime data & outputs
+data
+downloads
+vector_db
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Dev-only files
+tests
+eval
+pytest.ini
+requirements-dev.txt
+docs
+*.md
+!README.md

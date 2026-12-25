@@ -1,0 +1,265 @@
+"""Transcription with segment timestamps via Whisper (English) or Sarvam AI (Hindi/Hinglish)."""
+
+import os
+import threading
+
+import requests
+import torch
+import whisper
+from pydub import AudioSegment
+from tenacity import (
+    Retrying,
+    retry_if_exception,
+    stop_after_attempt,
+    wait_exponential_jitter,
+)
+
+from core.config import RETRYABLE_HTTP_STATUS_CODES, get_api_max_retries
+from core.errors import ExternalServiceError, MissingDependencyError, ValidationError
+from core.logging_config import get_logger
+from core.timestamps import format_transcript_with_timestamps
+
+logger = get_logger("transcriber")
+
+# Sarvam's synchronous REST endpoint accepts audio up to 30 seconds.
+# Slice into 25-second pieces to leave a safety margin.
+SARVAM_PIECE_SECONDS = 25
+SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text"
+
+_whisper_model = None
+_loaded_whisper_name = None
+_whisper_lock = threading.Lock()
+
+
+class _RetryableSarvamError(Exception):
+    """Internal marker for transient HTTP errors (429 / 5xx)."""
+
+
+def _get_whisper_model_name() -> str:
+    return os.getenv("WHISPER_MODEL", "small")
+
+
+def _get_sarvam_model_name() -> str:
+    return os.getenv("SARVAM_STT_MODEL", "saaras:v4")
+
+
+def _is_retryable_sarvam_error(exc: BaseException) -> bool:
+    return isinstance(
+        exc,
+        (
+            requests.exceptions.Timeout,
+            requests.exceptions.ConnectionError,
+            _RetryableSarvamError,
+        ),
+    )
+
+
+def load_whisper_model():
+    """Lazily load and cache the local Whisper model."""
+    global _whisper_model, _loaded_whisper_name
+    model_name = _get_whisper_model_name()
+
+    if _whisper_model is None or _loaded_whisper_name != model_name:
+        logger.info("Loading Whisper model '%s'", model_name)
+        _whisper_model = whisper.load_model(model_name)
+        _loaded_whisper_name = model_name
+        logger.info("Whisper model '%s' ready", model_name)
+    return _whisper_model
+
+
+def transcribe_chunk_whisper_segments(
+    chunk_path: str,
+    offset_seconds: float = 0.0,
+) -> list[dict]:
+    """Transcribe an English chunk via Whisper (thread-safe) and preserve absolute timestamps."""
+    use_fp16 = torch.cuda.is_available()
+    with _whisper_lock:
+        model = load_whisper_model()
+        result = model.transcribe(chunk_path, task="transcribe", fp16=use_fp16)
+
+    segments: list[dict] = []
+    for seg in result.get("segments") or []:
+        text = str(seg.get("text", "")).strip()
+        if not text:
+            continue
+        start = offset_seconds + float(seg.get("start", 0.0))
+        end = offset_seconds + float(seg.get("end", seg.get("start", 0.0)))
+        segments.append({"start": round(start, 2), "end": round(end, 2), "text": text})
+
+    if not segments:
+        fallback_text = str(result.get("text", "")).strip()
+        if fallback_text:
+            segments.append(
+                {
+                    "start": round(offset_seconds, 2),
+                    "end": round(offset_seconds, 2),
+                    "text": fallback_text,
+                }
+            )
+    return segments
+
+
+def _post_piece_to_sarvam(piece_path: str, api_key: str) -> str:
+    """Perform one HTTP POST to Sarvam AI's unified STT endpoint."""
+    headers = {"api-subscription-key": api_key}
+    data = {
+        "model": _get_sarvam_model_name(),
+        "mode": "translate",
+    }
+
+    with open(piece_path, "rb") as audio_file:
+        files = {"file": (os.path.basename(piece_path), audio_file, "audio/wav")}
+        response = requests.post(
+            SARVAM_STT_URL,
+            headers=headers,
+            files=files,
+            data=data,
+            timeout=120,
+        )
+
+    if response.status_code in RETRYABLE_HTTP_STATUS_CODES:
+        raise _RetryableSarvamError(
+            f"Sarvam AI temporarily unavailable (HTTP {response.status_code})."
+        )
+    if response.status_code in {401, 403}:
+        raise ExternalServiceError(
+            "Sarvam AI authentication failed. Check your SARVAM_API_KEY in .env."
+        )
+    if not response.ok:
+        raise ExternalServiceError(
+            f"Sarvam AI request failed (HTTP {response.status_code})."
+        )
+
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise ExternalServiceError("Sarvam AI returned an invalid JSON response.") from exc
+
+    return str(payload.get("transcript", "")).strip()
+
+
+def _send_piece_to_sarvam(piece_path: str, api_key: str) -> str:
+    """Send one <=30s WAV piece to Sarvam AI with exponential-backoff retries."""
+    max_attempts = get_api_max_retries()
+
+    def _log_retry(retry_state) -> None:
+        logger.warning(
+            "Retrying Sarvam AI request (attempt %d/%d) after error: %s",
+            retry_state.attempt_number,
+            max_attempts,
+            retry_state.outcome.exception(),
+        )
+
+    try:
+        retrying = Retrying(
+            retry=retry_if_exception(_is_retryable_sarvam_error),
+            stop=stop_after_attempt(max_attempts),
+            wait=wait_exponential_jitter(initial=1, max=16, jitter=1),
+            before_sleep=_log_retry,
+            reraise=True,
+        )
+        return retrying(_post_piece_to_sarvam, piece_path, api_key)
+    except (requests.exceptions.RequestException, _RetryableSarvamError) as exc:
+        raise ExternalServiceError(
+            f"Sarvam AI request failed after {max_attempts} attempt(s). Please try again shortly."
+        ) from exc
+
+
+def transcribe_chunk_sarvam_segments(
+    chunk_path: str,
+    offset_seconds: float = 0.0,
+) -> list[dict]:
+    """Slice a chunk into 25s pieces and return timestamped English-translated segments."""
+    api_key = os.getenv("SARVAM_API_KEY")
+    if not api_key:
+        raise MissingDependencyError(
+            "SARVAM_API_KEY is not set. Add it to your .env file for Hindi/Hinglish transcription."
+        )
+
+    audio = AudioSegment.from_wav(chunk_path)
+    piece_ms = SARVAM_PIECE_SECONDS * 1000
+    total_pieces = (len(audio) + piece_ms - 1) // piece_ms
+    segments: list[dict] = []
+
+    for index, start_ms in enumerate(range(0, len(audio), piece_ms)):
+        end_ms = min(start_ms + piece_ms, len(audio))
+        piece = audio[start_ms:end_ms]
+        piece_path = f"{os.path.splitext(chunk_path)[0]}_sv_{index}.wav"
+        piece.export(piece_path, format="wav")
+        try:
+            logger.info("Sending Sarvam piece %d/%d", index + 1, total_pieces)
+            text = _send_piece_to_sarvam(piece_path, api_key)
+            if text:
+                segments.append(
+                    {
+                        "start": round(offset_seconds + start_ms / 1000.0, 2),
+                        "end": round(offset_seconds + end_ms / 1000.0, 2),
+                        "text": text,
+                    }
+                )
+        finally:
+            if os.path.exists(piece_path):
+                os.remove(piece_path)
+
+    return segments
+
+
+def _get_audio_duration_seconds(wav_path: str) -> float:
+    return len(AudioSegment.from_wav(wav_path)) / 1000.0
+
+
+def transcribe_chunk_segments(
+    chunk_path: str,
+    language: str = "english",
+    offset_seconds: float = 0.0,
+) -> list[dict]:
+    """Route a chunk to Whisper or Sarvam AI and return timestamped segments."""
+    if language.lower() in {"hindi", "hinglish"}:
+        return transcribe_chunk_sarvam_segments(chunk_path, offset_seconds=offset_seconds)
+    return transcribe_chunk_whisper_segments(chunk_path, offset_seconds=offset_seconds)
+
+
+def transcribe_all_segments(
+    chunks: list[str],
+    language: str = "english",
+) -> tuple[str, list[dict]]:
+    """Transcribe all chunks with running timestamp offsets.
+
+    Returns `(formatted_timestamped_transcript, segments)`.
+    """
+    if not chunks:
+        raise ValidationError("No audio chunks were produced from this media.")
+
+    all_segments: list[dict] = []
+    offset_seconds = 0.0
+    engine_name = "Sarvam AI" if language.lower() in {"hindi", "hinglish"} else "Whisper"
+    logger.info("Transcribing %d chunk(s) with %s", len(chunks), engine_name)
+
+    for index, chunk in enumerate(chunks):
+        logger.info("Transcribing chunk %d/%d (offset=%.1fs)", index + 1, len(chunks), offset_seconds)
+        chunk_segments = transcribe_chunk_segments(
+            chunk,
+            language=language,
+            offset_seconds=offset_seconds,
+        )
+        all_segments.extend(chunk_segments)
+        offset_seconds += _get_audio_duration_seconds(chunk)
+
+    transcript = format_transcript_with_timestamps(all_segments).strip()
+    if not transcript:
+        raise ValidationError(
+            "No speech was detected in this media. Please try a file with clear spoken audio."
+        )
+    return transcript, all_segments
+
+
+def transcribe_chunk(chunk_path: str, language: str = "english") -> str:
+    """Convenience helper returning plain text for one chunk."""
+    segments = transcribe_chunk_segments(chunk_path, language=language)
+    return " ".join(seg["text"] for seg in segments).strip()
+
+
+def transcribe_all(chunks: list[str], language: str = "english") -> str:
+    """Convenience helper returning the formatted timestamped transcript."""
+    transcript, _ = transcribe_all_segments(chunks, language=language)
+    return transcript

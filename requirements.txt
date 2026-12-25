@@ -1,0 +1,35 @@
+# ClipSage — Phase 1 dependencies (Python 3.12 recommended)
+
+# Audio / Video acquisition (`[default]` includes yt-dlp-ejs for YouTube JS challenges)
+yt-dlp[default]>=2025.1.0
+pydub>=0.25.1
+audioop-lts>=0.2.1; python_version >= "3.13"
+
+# Speech-to-Text (local Whisper for English)
+openai-whisper>=20240930
+torch>=2.2.0
+
+# HTTP client & retries (Sarvam AI REST API for Hindi / Hinglish)
+requests>=2.32.0
+tenacity>=9.0.0
+
+# LLM Orchestration — LangChain LCEL (Gemini free tier or Mistral)
+langchain>=0.3.0
+langchain-core>=0.3.0
+langchain-text-splitters>=0.3.0
+langchain-google-genai>=2.1.0
+langchain-mistralai>=0.2.0
+
+# RAG Pipeline — Chroma + HuggingFace all-MiniLM-L6-v2
+chromadb>=0.6.0
+langchain-chroma>=0.2.0
+sentence-transformers>=3.0.0
+langchain-huggingface>=0.1.0
+
+# Export (Markdown & PDF)
+fpdf2>=2.8.0
+
+# UI & config
+streamlit>=1.40.0
+python-dotenv>=1.0.0
+watchdog>=4.0.0
