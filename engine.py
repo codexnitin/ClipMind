@@ -93,8 +93,9 @@ def analyze_media(
         caption_result = fetch_youtube_captions(source)
         if caption_result is None:
             raise ExternalServiceError(
-                "YouTube blocked audio download and no captions were available for this video. "
-                "Please upload a short audio/video file or try another public video with captions."
+                "YouTube blocked audio downloads from this cloud server and no captions were available "
+                "for this link. Use the Upload file tab to analyze any video or audio file directly "
+                "(no captions needed)."
             ) from exc
         transcript, segments = caption_result
         used_captions_fallback = True

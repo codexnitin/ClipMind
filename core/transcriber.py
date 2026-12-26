@@ -260,7 +260,7 @@ def transcribe_chunk(chunk_path: str, language: str = "english") -> str:
 
 
 def fetch_youtube_captions(url: str) -> tuple[str, list[dict]] | None:
-    """Fetch existing YouTube captions as a fast, zero-RAM fallback when audio download is blocked."""
+    """Fetch any available YouTube captions (manual or auto-generated) as a fallback."""
     video_id = extract_youtube_video_id(url)
     if not video_id:
         return None
@@ -269,7 +269,20 @@ def fetch_youtube_captions(url: str) -> tuple[str, list[dict]] | None:
         from youtube_transcript_api import YouTubeTranscriptApi
 
         api = YouTubeTranscriptApi()
-        fetched = api.fetch(video_id, languages=["en", "en-US", "en-GB", "hi"])
+        try:
+            fetched = api.fetch(video_id, languages=["en", "en-US", "en-GB"])
+        except Exception:
+            transcript_list = list(api.list(video_id))
+            if not transcript_list:
+                return None
+            chosen = transcript_list[0]
+            if getattr(chosen, "is_translatable", False):
+                try:
+                    fetched = chosen.translate("en").fetch()
+                except Exception:
+                    fetched = chosen.fetch()
+            else:
+                fetched = chosen.fetch()
     except Exception as exc:
         logger.warning("YouTube captions fallback unavailable (%s)", type(exc).__name__)
         return None
