@@ -8,7 +8,7 @@ ClipMind is an end-to-end RAG video intelligence app. Paste a YouTube link or up
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB)
 ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B)
 
-**Live Demo:** [clipmind.streamlit.app](https://clipmind.streamlit.app/)
+**Live Demo:** [clipmind-ai.streamlit.app](https://clipmind-ai.streamlit.app/)
 
 ---
 
