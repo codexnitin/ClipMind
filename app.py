@@ -1,11 +1,25 @@
 import base64
 import html
+import os
 from pathlib import Path
 
 import streamlit as st
 from dotenv import load_dotenv
 
 load_dotenv()
+from dotenv import load_dotenv
+
+def _sync_streamlit_secrets() -> None:
+    """Copy top-level Streamlit Cloud secrets into os.environ if not already present."""
+    try:
+        for key, value in st.secrets.items():
+            if isinstance(value, (str, int, float, bool)) and key not in os.environ:
+                os.environ[str(key)] = str(value)
+    except Exception:
+        pass
+
+
+_sync_streamlit_secrets()
 
 from core.config import (
     ALLOWED_MEDIA_EXTENSIONS,
@@ -78,11 +92,13 @@ st.markdown(
     --danger: #f87171;
 }
 
-/* Base typography */
-html, body, [class*="css"] {
+/* Base typography — preserve Streamlit's Material Symbols icon font */
+html, body, p, li, label, input, textarea, button, h1, h2, h3, h4, h5, h6 {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    color: var(--text);
     -webkit-font-smoothing: antialiased;
+}
+[data-testid="stIconMaterial"], .material-symbols-rounded, .material-icons {
+    font-family: "Material Symbols Rounded", "Material Icons" !important;
 }
 
 .stApp {

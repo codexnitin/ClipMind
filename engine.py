@@ -30,6 +30,7 @@ from core.summarizer import (
 )
 from core.transcriber import (
     fetch_youtube_captions,
+    get_last_fallback_errors,
     transcribe_all_segments,
     transcribe_youtube_with_gemini,
 )
@@ -106,10 +107,13 @@ def analyze_media(
                 used_fallback = "youtube_captions"
 
         if fallback_result is None:
+            details = get_last_fallback_errors()
+            detail_text = " | ".join(f"{k}: {v}" for k, v in details.items())
+            suffix = f"\n\nDetails: {detail_text}" if detail_text else ""
             raise ExternalServiceError(
                 "Could not process this YouTube link from the cloud server (make sure the video is "
                 "public, not private/age-restricted). You can also use Upload file to analyze any "
-                "audio or video file directly."
+                f"audio or video file directly.{suffix}"
             ) from exc
         transcript, segments = fallback_result
         notify("audio", "done")

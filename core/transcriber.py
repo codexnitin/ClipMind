@@ -260,11 +260,28 @@ def transcribe_chunk(chunk_path: str, language: str = "english") -> str:
     return " ".join(seg["text"] for seg in segments).strip()
 
 
-_TIMESTAMP_LINE_RE = re.compile(r"^\[(\d{1,2}):(\d{2})(?::(\d{2}))?\]\s*(.+)$")
+_TIMESTAMP_LINE_RE = re.compile(
+    r"^(?:[-*]\s*)?\*{0,2}\[?(\d{1,2}):(\d{2})(?::(\d{2}))?\]?\*{0,2}\s*(?:[-–—:]\s*)?(.+)$"
+)
+_last_fallback_errors: dict[str, str] = {}
+
+
+def _redact_secret(message: str, *secrets: str | None) -> str:
+    """Strip API keys/tokens before logging or displaying upstream errors."""
+    cleaned = str(message or "")
+    for secret in secrets:
+        if secret and len(secret) >= 6:
+            cleaned = cleaned.replace(secret, "[REDACTED]")
+    return cleaned[:240]
+
+
+def get_last_fallback_errors() -> dict[str, str]:
+    """Return redacted diagnostic details from the most recent YouTube fallback attempt."""
+    return dict(_last_fallback_errors)
 
 
 def parse_timestamped_transcript(raw_text: str) -> list[dict]:
-    """Parse `[MM:SS] text` or `[HH:MM:SS] text` lines into timestamped segment dicts."""
+    """Parse `[MM:SS] text`, `01:10 - text`, `**02:30** text`, or `[HH:MM:SS] text` lines."""
     segments: list[dict] = []
     for line in str(raw_text or "").splitlines():
         cleaned = line.strip()
@@ -296,13 +313,22 @@ def transcribe_youtube_with_gemini(url: str) -> tuple[str, list[dict]] | None:
     Runs on Google's servers, so it works even when cloud hosting IPs are blocked
     by YouTube (HTTP 403) and even when the video has no captions.
     """
+    _last_fallback_errors.pop("gemini_youtube", None)
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     video_id = extract_youtube_video_id(url)
-    if not api_key or not video_id:
+    if not api_key:
+        _last_fallback_errors["gemini_youtube"] = "GEMINI_API_KEY not found in environment"
+        return None
+    if not video_id:
+        _last_fallback_errors["gemini_youtube"] = "Could not extract YouTube video ID"
         return None
 
     canonical_url = f"https://www.youtube.com/watch?v={video_id}"
-    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    configured_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+    candidate_models = [configured_model]
+    if configured_model != "gemini-3.5-flash-lite":
+        candidate_models.append("gemini-3.5-flash-lite")
+
     prompt = (
         "Provide a verbatim timestamped transcript of all speech in this video, "
         "one sentence or natural phrase per line, formatted strictly as:\n"
@@ -310,27 +336,49 @@ def transcribe_youtube_with_gemini(url: str) -> tuple[str, list[dict]] | None:
         "Use [HH:MM:SS] if the video exceeds one hour. Output only the transcript lines."
     )
 
+    raw_text = ""
+    last_exc: Exception | None = None
     try:
         from google import genai
         from google.genai import types
 
         client = genai.Client(api_key=api_key)
-        logger.info("Transcribing YouTube video directly via Gemini (%s)", model)
-        response = client.models.generate_content(
-            model=model,
-            contents=types.Content(
-                parts=[
-                    types.Part(file_data=types.FileData(file_uri=canonical_url, mime_type="video/mp4")),
-                    types.Part(text=prompt),
-                ]
-            ),
-        )
-        raw_text = (response.text or "").strip()
+        for model in candidate_models:
+            try:
+                logger.info("Transcribing YouTube video directly via Gemini (%s)", model)
+                response = client.models.generate_content(
+                    model=model,
+                    contents=types.Content(
+                        parts=[
+                            types.Part(file_data=types.FileData(file_uri=canonical_url, mime_type="video/mp4")),
+                            types.Part(text=prompt),
+                        ]
+                    ),
+                )
+                raw_text = (response.text or "").strip()
+                if raw_text:
+                    last_exc = None
+                    break
+            except Exception as exc:
+                last_exc = exc
+                logger.warning(
+                    "Gemini YouTube URL failed on model '%s': %s",
+                    model,
+                    _redact_secret(f"{type(exc).__name__}: {exc}", api_key),
+                )
+                # Retry fallback model only if configured model was not found/deprecated (404).
+                if "404" not in str(exc) and "not found" not in str(exc).lower():
+                    break
     except Exception as exc:
-        logger.warning("Gemini YouTube URL transcription failed (%s)", type(exc).__name__)
-        return None
+        last_exc = exc
 
-    if not raw_text:
+    if last_exc is not None or not raw_text:
+        reason = (
+            _redact_secret(f"{type(last_exc).__name__}: {last_exc}", api_key)
+            if last_exc is not None
+            else "empty response from Gemini"
+        )
+        _last_fallback_errors["gemini_youtube"] = reason
         return None
 
     segments = parse_timestamped_transcript(raw_text)
@@ -339,6 +387,7 @@ def transcribe_youtube_with_gemini(url: str) -> tuple[str, list[dict]] | None:
 
     transcript = format_transcript_with_timestamps(segments).strip()
     if not transcript:
+        _last_fallback_errors["gemini_youtube"] = "empty formatted transcript"
         return None
 
     logger.info("Gemini YouTube URL transcription succeeded (%d segment(s))", len(segments))
@@ -347,8 +396,10 @@ def transcribe_youtube_with_gemini(url: str) -> tuple[str, list[dict]] | None:
 
 def fetch_youtube_captions(url: str) -> tuple[str, list[dict]] | None:
     """Fetch any available YouTube captions (manual or auto-generated) as a fallback."""
+    _last_fallback_errors.pop("youtube_captions", None)
     video_id = extract_youtube_video_id(url)
     if not video_id:
+        _last_fallback_errors["youtube_captions"] = "Could not extract YouTube video ID"
         return None
 
     try:
@@ -360,6 +411,7 @@ def fetch_youtube_captions(url: str) -> tuple[str, list[dict]] | None:
         except Exception:
             transcript_list = list(api.list(video_id))
             if not transcript_list:
+                _last_fallback_errors["youtube_captions"] = "no caption tracks listed"
                 return None
             chosen = transcript_list[0]
             if getattr(chosen, "is_translatable", False):
@@ -370,7 +422,9 @@ def fetch_youtube_captions(url: str) -> tuple[str, list[dict]] | None:
             else:
                 fetched = chosen.fetch()
     except Exception as exc:
-        logger.warning("YouTube captions fallback unavailable (%s)", type(exc).__name__)
+        reason = f"{type(exc).__name__}: {str(exc)[:180]}"
+        _last_fallback_errors["youtube_captions"] = reason
+        logger.warning("YouTube captions fallback unavailable (%s)", reason)
         return None
 
     segments: list[dict] = []
