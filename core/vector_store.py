@@ -1,6 +1,7 @@
 """Chroma vector store management with isolated per-video collections and timestamps."""
 
 import os
+import threading
 
 import chromadb
 from langchain_chroma import Chroma
@@ -17,17 +18,24 @@ logger = get_logger("vector_store")
 DEFAULT_COLLECTION = "video_transcript"
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
+_embeddings_cache = None
+_embeddings_lock = threading.Lock()
+
 
 def get_chroma_dir() -> str:
     return os.getenv("CHROMA_DIR", "vector_db")
 
 
 def get_embeddings() -> HuggingFaceEmbeddings:
-    """Create local HuggingFace embeddings using all-MiniLM-L6-v2."""
-    return HuggingFaceEmbeddings(
-        model_name=EMBEDDING_MODEL,
-        model_kwargs={"device": "cpu"},
-    )
+    """Return a cached local HuggingFaceEmbeddings instance (saves RAM on cloud hosts)."""
+    global _embeddings_cache
+    with _embeddings_lock:
+        if _embeddings_cache is None:
+            _embeddings_cache = HuggingFaceEmbeddings(
+                model_name=EMBEDDING_MODEL,
+                model_kwargs={"device": "cpu"},
+            )
+    return _embeddings_cache
 
 
 def _get_client(persist_directory: str | None = None):
