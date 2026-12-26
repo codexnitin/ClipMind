@@ -1,4 +1,4 @@
-"""Small RAG retrieval evaluation script for ClipSage.
+"""Small RAG retrieval evaluation script for ClipMind.
 
 Measures Hit@1, Hit@3, Hit@4, and Mean Reciprocal Rank (MRR) against
 `eval/retrieval_eval_set.json` using the real `all-MiniLM-L6-v2` + Chroma retriever.
@@ -56,8 +56,8 @@ def evaluate_retrieval(data: dict, k: int = 4) -> dict:
     """Index the eval transcript in a temp Chroma collection and compute Hit@k & MRR."""
     from core.vector_store import build_vector_store, get_retriever
 
-    chroma_dir = tempfile.mkdtemp(prefix="clipsage_eval_")
-    collection_name = "clipsage_retrieval_eval"
+    chroma_dir = tempfile.mkdtemp(prefix="clipmind_eval_")
+    collection_name = "clipmind_retrieval_eval"
 
     vector_store = build_vector_store(
         transcript="",
@@ -113,7 +113,7 @@ def evaluate_retrieval(data: dict, k: int = 4) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate ClipSage RAG retrieval quality.")
+    parser = argparse.ArgumentParser(description="Evaluate ClipMind RAG retrieval quality.")
     parser.add_argument("--dataset", type=Path, default=DEFAULT_EVAL_PATH)
     parser.add_argument("--k", type=int, default=4)
     parser.add_argument(

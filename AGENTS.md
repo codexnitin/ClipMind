@@ -1,7 +1,7 @@
-# ClipSage — Project Instructions (AGENTS.md)
+# ClipMind — Project Instructions (AGENTS.md)
 
 ## Overview
-- **Project Name:** ClipSage
+- **Project Name:** ClipMind
 - **Tagline:** Ask your videos anything
 - **Goal:** A user adds a YouTube link or media file and gets a title, summary, action items, key decisions, open questions, a transcript, and a RAG chat about the video.
 

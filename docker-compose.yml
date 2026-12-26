@@ -1,7 +1,7 @@
 services:
-  clipsage:
+  clipmind:
     build: .
-    container_name: clipsage
+    container_name: clipmind
     ports:
       - "8501:8501"
     env_file:
@@ -9,8 +9,8 @@ services:
     volumes:
       - ./data:/app/data
       - ./vector_db:/app/vector_db
-      - whisper_cache:/home/clipsage/.cache/whisper
-      - hf_cache:/home/clipsage/.cache/huggingface
+      - whisper_cache:/home/clipmind/.cache/whisper
+      - hf_cache:/home/clipmind/.cache/huggingface
     restart: unless-stopped
 
 volumes:

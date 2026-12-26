@@ -1,4 +1,4 @@
-# ClipSage Screenshots
+# ClipMind Screenshots
 
 After adding your `.env` keys and running a real video analysis, save your screenshots here and update the image links in the root `README.md`:
 

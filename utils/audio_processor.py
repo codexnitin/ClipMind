@@ -251,7 +251,7 @@ def prepare_audio_chunks(source: str) -> Iterator[list[str]]:
     if not cleaned:
         raise ValidationError("Please enter a YouTube URL or local media file path.")
 
-    with tempfile.TemporaryDirectory(prefix="clipsage_") as work_dir:
+    with tempfile.TemporaryDirectory(prefix="clipmind_") as work_dir:
         try:
             if is_url(cleaned):
                 logger.info("Processing URL source")
@@ -274,7 +274,7 @@ def save_uploaded_media(filename: str, data: bytes) -> Iterator[str]:
     validate_file_size(len(data), label=filename)
 
     ext = os.path.splitext(filename)[1].lower()
-    with tempfile.TemporaryDirectory(prefix="clipsage_upload_") as upload_dir:
+    with tempfile.TemporaryDirectory(prefix="clipmind_upload_") as upload_dir:
         temp_path = os.path.join(upload_dir, f"upload{ext}")
         with open(temp_path, "wb") as handle:
             handle.write(data)

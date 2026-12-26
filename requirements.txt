@@ -1,4 +1,4 @@
-# ClipSage — Phase 1 dependencies (Python 3.12 recommended)
+# ClipMind — Phase 1 dependencies (Python 3.12 recommended)
 
 # Audio / Video acquisition (`[default]` includes yt-dlp-ejs for YouTube JS challenges)
 yt-dlp[default]>=2025.1.0

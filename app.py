@@ -28,7 +28,7 @@ from core.config import (
     get_max_file_size_mb,
     get_max_media_minutes,
 )
-from core.errors import ClipSageError, MediaLimitError
+from core.errors import ClipMindError, MediaLimitError
 from core.exporter import export_markdown, export_pdf, make_export_filename
 from core.logging_config import get_logger
 from core.summarizer import get_llm_provider, get_llm_provider_label, has_llm_api_key
@@ -46,10 +46,10 @@ from utils.audio_processor import save_uploaded_media
 
 logger = get_logger("app")
 
-LOGO_PATH = Path(__file__).resolve().parent / "assets" / "clipsage_logo.png"
+LOGO_PATH = Path(__file__).resolve().parent / "assets" / "clipmind_logo.png"
 
 st.set_page_config(
-    page_title="ClipSage — Ask your videos anything",
+    page_title="ClipMind — Ask your videos anything",
     page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else None,
     layout="wide",
     initial_sidebar_state="expanded",
@@ -57,13 +57,13 @@ st.set_page_config(
 
 
 def _logo_img_tag(size: int = 24) -> str:
-    """Return an inline base64 <img> tag for the ClipSage logo (reliable in Docker/browser)."""
+    """Return an inline base64 <img> tag for the ClipMind logo (reliable in Docker/browser)."""
     if not LOGO_PATH.exists():
         return ""
     encoded = base64.b64encode(LOGO_PATH.read_bytes()).decode("ascii")
     return (
         f'<img src="data:image/png;base64,{encoded}" width="{size}" height="{size}" '
-        f'alt="ClipSage" style="border-radius:6px;display:block;flex-shrink:0;" />'
+        f'alt="ClipMind" style="border-radius:6px;display:block;flex-shrink:0;" />'
     )
 
 
@@ -921,7 +921,7 @@ def _open_saved(item_id: str) -> None:
         st.session_state.chat_history = loaded.get("chat_history", [])
         st.session_state.pipeline_steps = {key: "done" for key, _ in PIPELINE_STEPS}
         st.rerun()
-    except ClipSageError as exc:
+    except ClipMindError as exc:
         st.error(str(exc))
     except Exception:
         logger.exception("Unexpected error while reopening analysis")
@@ -947,7 +947,7 @@ def _handle_question(result: dict, question: str) -> None:
             answer = response["answer"]
             sources = response["sources"]
             st.session_state.chat_count += 1
-        except ClipSageError as exc:
+        except ClipMindError as exc:
             answer = str(exc)
         except Exception:
             logger.exception("Unexpected error during RAG chat")
@@ -977,7 +977,7 @@ def _compute_media_stats(result: dict) -> dict:
 # ── Sidebar ────────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown(
-        f'<div class="sb-brand">{BRAND_LOGO_MD}<span class="sb-brand-name">ClipSage</span></div>'
+        f'<div class="sb-brand">{BRAND_LOGO_MD}<span class="sb-brand-name">ClipMind</span></div>'
         '<div class="sb-tagline">Ask your videos anything</div>',
         unsafe_allow_html=True,
     )
@@ -1069,7 +1069,7 @@ llm_chip = (
 )
 st.markdown(
     f'<div class="topbar">'
-    f'<div class="topbar-left">{BRAND_LOGO_SM}<span class="topbar-brand">ClipSage</span><span class="topbar-sep">/</span><span class="topbar-current">{_esc(active_title)}</span></div>'
+    f'<div class="topbar-left">{BRAND_LOGO_SM}<span class="topbar-brand">ClipMind</span><span class="topbar-sep">/</span><span class="topbar-current">{_esc(active_title)}</span></div>'
     f'<div class="topbar-right">{llm_chip}<span class="chip">{get_max_media_minutes()}m max</span><span class="chip">{get_max_file_size_mb()}MB max</span></div>'
     f'</div>',
     unsafe_allow_html=True,
@@ -1108,7 +1108,7 @@ if run_btn:
                             display_source=uploaded_file.name,
                         )
             st.rerun()
-        except ClipSageError as exc:
+        except ClipMindError as exc:
             for key, _ in PIPELINE_STEPS:
                 if st.session_state.pipeline_steps.get(key) == "active":
                     st.session_state.pipeline_steps[key] = "pending"
@@ -1225,7 +1225,7 @@ if st.session_state.result:
             p_head_l, p_head_r = st.columns([3, 1.2], vertical_alignment="center")
             with p_head_l:
                 st.markdown(
-                    '<div class="pane-title">Ask ClipSage</div>'
+                    '<div class="pane-title">Ask ClipMind</div>'
                     '<div class="pane-sub">Answers grounded in transcript</div>',
                     unsafe_allow_html=True,
                 )
@@ -1275,7 +1275,7 @@ else:
         st.markdown(
             '<div class="hero-kicker"><span class="hero-kicker-bar"></span>Transcript &middot; Notes &middot; Deep-linked citations</div>'
             '<h1 class="hero-headline">Stop <span class="hero-serif">scrubbing</span> through hours of video.</h1>'
-            '<p class="hero-copy">Drop a YouTube link or recording on the left. ClipSage pulls out the signal &mdash; summary, decisions, action items, and a chat where every answer jumps straight to the exact second it was said.</p>'
+            '<p class="hero-copy">Drop a YouTube link or recording on the left. ClipMind pulls out the signal &mdash; summary, decisions, action items, and a chat where every answer jumps straight to the exact second it was said.</p>'
             f'<div class="hero-meta"><span><strong>{saved_count}</strong> saved session{"s" if saved_count != 1 else ""}</span><span><strong>Whisper</strong> local STT</span><span><strong>Chroma</strong> per-video index</span></div>',
             unsafe_allow_html=True,
         )

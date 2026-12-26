@@ -1,4 +1,4 @@
-"""ClipSage pipeline facade — coordinates validation, audio, transcription, LLM notes, RAG, and history."""
+"""ClipMind pipeline facade — coordinates validation, audio, transcription, LLM notes, RAG, and history."""
 
 import os
 from collections.abc import Callable
@@ -72,7 +72,7 @@ def analyze_media(
     on_step: ProgressCallback | None = None,
     display_source: str | None = None,
 ) -> dict:
-    """Run the full ClipSage pipeline, preserving timestamps, isolating Chroma, and saving to SQLite."""
+    """Run the full ClipMind pipeline, preserving timestamps, isolating Chroma, and saving to SQLite."""
     lang = _validate_language(language)
     _validate_api_keys(lang)
 
@@ -80,7 +80,7 @@ def analyze_media(
         if on_step is not None:
             on_step(step, state)
 
-    logger.info("Starting ClipSage analysis (language=%s)", lang)
+    logger.info("Starting ClipMind analysis (language=%s)", lang)
 
     used_fallback: str | None = None
     try:
@@ -169,7 +169,7 @@ def analyze_media(
     record["chat_history"] = []
     record["used_fallback"] = used_fallback
     record["used_captions_fallback"] = used_fallback == "youtube_captions"
-    logger.info("ClipSage analysis complete: '%s' (id=%s)", title, analysis_id)
+    logger.info("ClipMind analysis complete: '%s' (id=%s)", title, analysis_id)
     return record
 
 

@@ -1,14 +1,14 @@
-# ClipSage
+# ClipMind
 
 **Ask your videos anything.**
 
-ClipSage is an end-to-end RAG video intelligence app. Paste a YouTube link or upload an audio/video file to get a **title**, **summary**, **action items**, **key decisions**, **open questions**, a **timestamped transcript**, **Markdown/PDF export**, **saved SQLite + Chroma history**, and a **cited RAG chat** that links straight to YouTube moments.
+ClipMind is an end-to-end RAG video intelligence app. Paste a YouTube link or upload an audio/video file to get a **title**, **summary**, **action items**, **key decisions**, **open questions**, a **timestamped transcript**, **Markdown/PDF export**, **saved SQLite + Chroma history**, and a **cited RAG chat** that links straight to YouTube moments.
 
 ![CI](https://img.shields.io/badge/CI-GitHub%20Actions-blue)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB)
 ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B)
 
-**Live Demo:** [clipsage.streamlit.app](https://clipsage.streamlit.app/)
+**Live Demo:** [clipmind.streamlit.app](https://clipmind.streamlit.app/)
 
 ---
 
@@ -25,7 +25,7 @@ flowchart LR
     S --> TS
     TS --> LLM["Mistral (mistral-small-latest)<br/>Title · Summary · Action Items · Decisions · Questions"]
     TS --> CH["Segment-Aware Chunker<br/>(all-MiniLM-L6-v2)"]
-    CH --> DB["Per-Video Chroma Collection<br/>(clipsage_&lt;id&gt;)"]
+    CH --> DB["Per-Video Chroma Collection<br/>(clipmind_&lt;id&gt;)"]
     LLM --> SQL["SQLite History<br/>(notes, segments, chat logs)"]
     DB --> RAG["LCEL RAG Chat<br/>(single retrieval + cited sources)"]
     SQL --> UI["Streamlit UI<br/>History · Chat · YouTube Links · MD/PDF Export"]
@@ -40,7 +40,7 @@ flowchart LR
 - **Multilingual transcription:** Local **OpenAI Whisper** for English; **Sarvam AI** (`POST https://api.sarvam.ai/speech-to-text`, `model="saaras:v4"`, `mode="translate"`) for Hindi/Hinglish.
 - **Structured notes:** Title, map-reduce summary, action items (owner + deadline), key decisions, and open questions via **LangChain (LCEL)** with a pluggable LLM (**Google Gemini free tier** `gemini-3.5-flash-lite` or **Mistral** `mistral-small-latest`).
 - **Timestamped RAG chat:** Segment-aware chunking preserves exact start/end times in Chroma metadata. Every answer cites retrieved excerpts and generates clickable `t=...s` links for YouTube videos.
-- **Persistent history:** SQLite metadata + isolated per-video Chroma collections (`clipsage_<id>`). Reopen saved videos and past chats without reprocessing, or delete them cleanly (dropping Chroma collections without loading the embedding model).
+- **Persistent history:** SQLite metadata + isolated per-video Chroma collections (`clipmind_<id>`). Reopen saved videos and past chats without reprocessing, or delete them cleanly (dropping Chroma collections without loading the embedding model).
 - **Export:** Download notes (with or without timestamped transcript) as **Markdown** or **PDF** (`fpdf2`, generated in memory).
 - **Reliability & cost controls:** Input validation, pre-download duration checks, file size/length limits, session chat limits, retries with exponential backoff + jitter (`tenacity`) on transient `429`/`5xx`/timeout errors, structured logging, and guaranteed temp-file cleanup.
 
@@ -119,7 +119,7 @@ Open `http://localhost:8501`. For public hosting and cost-protection steps, see 
 | `MAX_CHAT_QUESTIONS_PER_SESSION` | `30` | Max chat questions per browser session |
 | `API_MAX_RETRIES` | `3` | Retry attempts for transient API failures |
 | `API_TIMEOUT_SECONDS` | `60` | Mistral request timeout |
-| `DB_PATH` | `data/clipsage.db` | SQLite history database path |
+| `DB_PATH` | `data/clipmind.db` | SQLite history database path |
 | `CHROMA_DIR` | `vector_db` | Persistent Chroma storage directory |
 | `LOG_LEVEL` | `INFO` | Application log level |
 
@@ -138,7 +138,7 @@ python eval/eval_retrieval.py --check-dataset
 python eval/eval_retrieval.py
 ```
 
-*Note:* `eval/retrieval_eval_set.json` is a small synthetic 5-minute engineering sync (6 segments → 5 chunks, 6 factual questions). Verified inside the Linux Docker image (`clipsage:local`) with `sentence-transformers/all-MiniLM-L6-v2` + Chroma:
+*Note:* `eval/retrieval_eval_set.json` is a small synthetic 5-minute engineering sync (6 segments → 5 chunks, 6 factual questions). Verified inside the Linux Docker image (`clipmind:local`) with `sentence-transformers/all-MiniLM-L6-v2` + Chroma:
 
 - **Hit@1:** `6/6 (1.000)` · **Hit@3:** `6/6 (1.000)` · **Hit@4:** `6/6 (1.000)` · **MRR:** `1.000`
 
@@ -154,7 +154,7 @@ engine.py               # Pipeline facade (analyze, reopen, delete, chat helpers
 main.py                 # CLI runner
 core/
   config.py             # Lazy env-based limits & retry config
-  errors.py             # ClipSageError hierarchy
+  errors.py             # ClipMindError hierarchy
   logging_config.py     # Idempotent structured logging (never logs secrets)
   timestamps.py         # Formatting, YouTube deep links, segment-aware chunking
   transcriber.py        # Whisper & Sarvam AI saaras:v4 (retries + timestamps)
@@ -178,10 +178,10 @@ DEPLOYMENT.md           # Hosting & API credit-protection guide
 
 ## Key Design Choices
 
-1. **SQLite + isolated per-video Chroma collections:** SQLite stores structured metadata, notes, segments, and chat logs; Chroma stores embeddings in `clipsage_<id>` collections so videos never bleed into one another. Deleting a video drops its Chroma collection via `chromadb.PersistentClient` without loading the embedding model.
+1. **SQLite + isolated per-video Chroma collections:** SQLite stores structured metadata, notes, segments, and chat logs; Chroma stores embeddings in `clipmind_<id>` collections so videos never bleed into one another. Deleting a video drops its Chroma collection via `chromadb.PersistentClient` without loading the embedding model.
 2. **Whisper + Sarvam AI (`saaras:v4`, `mode="translate"`):** Keeps English transcription free and local via Whisper while using Sarvam's current unified endpoint (25s slicing) to handle Hindi/Hinglish code-mixing directly into English for downstream RAG and summarization.
 3. **Segment-aware chunking:** Grouping Whisper/Sarvam segments *before* indexing preserves exact start/end timestamps in Chroma metadata, avoiding brittle regex matching later.
-4. **Single-retrieval RAG citations:** `ClipSageRAGChain.invoke_with_sources()` retrieves top-`k` chunks once, passes `[MM:SS]`-prefixed excerpts to Mistral, and returns deduplicated, chronologically sorted source links.
+4. **Single-retrieval RAG citations:** `ClipMindRAGChain.invoke_with_sources()` retrieves top-`k` chunks once, passes `[MM:SS]`-prefixed excerpts to Mistral, and returns deduplicated, chronologically sorted source links.
 5. **In-memory `fpdf2` export:** Pure Python, zero temporary files on disk, with Latin-1 sanitization so emojis or smart quotes never crash PDF generation.
 6. **Fail-fast + targeted retries:** Missing API keys, invalid URLs, livestreams, and over-limit videos fail *before* downloading or transcribing. Transient `429`/`5xx`/timeouts retry with exponential backoff + jitter; `401`/`403` auth errors fail immediately without leaking keys.
 

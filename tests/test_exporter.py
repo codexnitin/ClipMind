@@ -15,7 +15,7 @@ SAMPLE_RESULT = {
 
 def test_make_export_filename():
     assert make_export_filename(SAMPLE_RESULT["title"], "md") == "q4-sprint-review-launch-metrics.md"
-    assert make_export_filename("!!!", ".pdf") == "clipsage-notes.pdf"
+    assert make_export_filename("!!!", ".pdf") == "clipmind-notes.pdf"
 
 
 def test_export_markdown_with_and_without_transcript():

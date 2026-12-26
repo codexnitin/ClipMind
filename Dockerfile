@@ -3,8 +3,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     ANONYMIZED_TELEMETRY=False \
-    HF_HOME=/home/clipsage/.cache/huggingface \
-    DB_PATH=/app/data/clipsage.db \
+    HF_HOME=/home/clipmind/.cache/huggingface \
+    DB_PATH=/app/data/clipmind.db \
     CHROMA_DIR=/app/vector_db
 
 # System dependencies: FFmpeg (for yt-dlp, pydub, Whisper), curl (healthcheck), and Deno (yt-dlp YouTube JS runtime)
@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Run as a non-root user
-RUN useradd --create-home --shell /bin/bash clipsage
+RUN useradd --create-home --shell /bin/bash clipmind
 
 WORKDIR /app
 
@@ -28,13 +28,13 @@ RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
 # Copy application code
-COPY --chown=clipsage:clipsage . .
+COPY --chown=clipmind:clipmind . .
 
 # Create persistent storage directories owned by the app user
-RUN mkdir -p /app/data /app/vector_db /home/clipsage/.cache/huggingface /home/clipsage/.cache/whisper && \
-    chown -R clipsage:clipsage /app/data /app/vector_db /home/clipsage/.cache
+RUN mkdir -p /app/data /app/vector_db /home/clipmind/.cache/huggingface /home/clipmind/.cache/whisper && \
+    chown -R clipmind:clipmind /app/data /app/vector_db /home/clipmind/.cache
 
-USER clipsage
+USER clipmind
 
 EXPOSE 8501
 

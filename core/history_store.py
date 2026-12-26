@@ -1,4 +1,4 @@
-"""SQLite persistence for ClipSage analysis history, segments, and chat sources."""
+"""SQLite persistence for ClipMind analysis history, segments, and chat sources."""
 
 import json
 import os
@@ -12,7 +12,7 @@ from core.logging_config import get_logger
 
 logger = get_logger("history")
 
-DEFAULT_DB_PATH = os.path.join("data", "clipsage.db")
+DEFAULT_DB_PATH = os.path.join("data", "clipmind.db")
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS analyses (
@@ -50,7 +50,7 @@ def get_db_path(db_path: str | None = None) -> str:
 def generate_analysis_id() -> tuple[str, str]:
     """Return a unique analysis ID and a valid Chroma collection name."""
     analysis_id = uuid.uuid4().hex[:12]
-    collection_name = f"clipsage_{analysis_id}"
+    collection_name = f"clipmind_{analysis_id}"
     return analysis_id, collection_name
 
 

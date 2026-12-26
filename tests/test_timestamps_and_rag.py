@@ -56,7 +56,7 @@ def test_rag_chain_returns_sorted_deduplicated_sources():
     answer_chain = MagicMock()
     answer_chain.invoke.return_value = "Discussed at [00:10]."
 
-    chain = rag_engine.ClipSageRAGChain(retriever, answer_chain)
+    chain = rag_engine.ClipMindRAGChain(retriever, answer_chain)
     result = chain.invoke_with_sources("When was it discussed?", source_url="https://youtu.be/demo123")
 
     passed_context = answer_chain.invoke.call_args[0][0]["context"]

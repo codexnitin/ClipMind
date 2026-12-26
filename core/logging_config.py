@@ -1,4 +1,4 @@
-"""Logging setup for ClipSage. Never log API keys or secret headers."""
+"""Logging setup for ClipMind. Never log API keys or secret headers."""
 
 import logging
 
@@ -8,8 +8,8 @@ _LOG_FORMAT = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
 
 
 def configure_logging() -> None:
-    """Configure root ClipSage logging once (safe across Streamlit reruns)."""
-    root = logging.getLogger("clipsage")
+    """Configure root ClipMind logging once (safe across Streamlit reruns)."""
+    root = logging.getLogger("clipmind")
     level_name = get_log_level()
     level = getattr(logging, level_name, logging.INFO)
     root.setLevel(level)
@@ -22,6 +22,6 @@ def configure_logging() -> None:
 
 
 def get_logger(name: str) -> logging.Logger:
-    """Return a child logger under the `clipsage` namespace."""
+    """Return a child logger under the `clipmind` namespace."""
     configure_logging()
-    return logging.getLogger(f"clipsage.{name}")
+    return logging.getLogger(f"clipmind.{name}")

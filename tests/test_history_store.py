@@ -14,7 +14,7 @@ def test_generate_analysis_id_is_valid_chroma_name():
 
 
 def test_sqlite_crud_and_chat_cascade(tmp_path):
-    db_path = str(tmp_path / "clipsage.db")
+    db_path = str(tmp_path / "clipmind.db")
     id1, col1 = history_store.generate_analysis_id()
     id2, col2 = history_store.generate_analysis_id()
 
@@ -109,7 +109,7 @@ def test_sqlite_phase3_to_phase4_migration(tmp_path):
 
 def test_chroma_collection_isolation_and_delete():
     # Use mkdtemp without strict auto-rmtree because Chroma keeps chroma.sqlite3 open on Windows.
-    chroma_dir = tempfile.mkdtemp(prefix="clipsage_chroma_test_")
+    chroma_dir = tempfile.mkdtemp(prefix="clipmind_chroma_test_")
     _, col1 = history_store.generate_analysis_id()
     _, col2 = history_store.generate_analysis_id()
 
@@ -123,4 +123,4 @@ def test_chroma_collection_isolation_and_delete():
     assert vector_store.delete_collection(col1, persist_directory=chroma_dir) is True
     assert not vector_store.collection_exists(col1, persist_directory=chroma_dir)
     assert vector_store.collection_exists(col2, persist_directory=chroma_dir)
-    assert vector_store.delete_collection("clipsage_missing", persist_directory=chroma_dir) is False
+    assert vector_store.delete_collection("clipmind_missing", persist_directory=chroma_dir) is False

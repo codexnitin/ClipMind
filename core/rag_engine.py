@@ -17,7 +17,7 @@ from core.vector_store import (
 
 logger = get_logger("rag")
 
-RAG_SYSTEM_PROMPT = """You are ClipSage, a helpful video assistant. Answer the user's question
+RAG_SYSTEM_PROMPT = """You are ClipMind, a helpful video assistant. Answer the user's question
 using ONLY the timestamped transcript excerpts below.
 
 If the answer is not present in the context, reply:
@@ -92,7 +92,7 @@ def validate_question(question: str) -> str:
     return cleaned
 
 
-class ClipSageRAGChain:
+class ClipMindRAGChain:
     """Simple bundle holding the retriever and LCEL answer chain so sources are returned once."""
 
     def __init__(self, retriever, answer_chain):
@@ -116,7 +116,7 @@ class ClipSageRAGChain:
         return self.invoke_with_sources(question)["answer"]
 
 
-def _assemble_chain(retriever) -> ClipSageRAGChain:
+def _assemble_chain(retriever) -> ClipMindRAGChain:
     llm = get_llm(temperature=0.3)
     prompt = ChatPromptTemplate.from_messages(
         [
@@ -125,14 +125,14 @@ def _assemble_chain(retriever) -> ClipSageRAGChain:
         ]
     )
     answer_chain = prompt | llm | StrOutputParser()
-    return ClipSageRAGChain(retriever=retriever, answer_chain=answer_chain)
+    return ClipMindRAGChain(retriever=retriever, answer_chain=answer_chain)
 
 
 def build_rag_chain(
     transcript: str,
     collection_name: str = DEFAULT_COLLECTION,
     segments: list[dict] | None = None,
-) -> ClipSageRAGChain:
+) -> ClipMindRAGChain:
     """Index the transcript (with optional timestamps) in Chroma and return a RAG chain."""
     vector_store = build_vector_store(
         transcript,
@@ -143,7 +143,7 @@ def build_rag_chain(
     return _assemble_chain(retriever)
 
 
-def load_rag_chain(collection_name: str = DEFAULT_COLLECTION) -> ClipSageRAGChain:
+def load_rag_chain(collection_name: str = DEFAULT_COLLECTION) -> ClipMindRAGChain:
     """Build a RAG chain from an existing Chroma collection."""
     vector_store = load_vector_store(collection_name=collection_name)
     retriever = get_retriever(vector_store, k=4)

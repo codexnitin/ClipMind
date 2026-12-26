@@ -55,7 +55,7 @@ def test_analyze_media_rolls_back_chroma_if_sqlite_fails(tmp_path, monkeypatch):
 
 
 def test_open_and_delete_analysis_without_reprocessing(tmp_path, monkeypatch):
-    db_path = str(tmp_path / "clipsage.db")
+    db_path = str(tmp_path / "clipmind.db")
     monkeypatch.setenv("DB_PATH", db_path)
     monkeypatch.setenv("GEMINI_API_KEY", "test")
 

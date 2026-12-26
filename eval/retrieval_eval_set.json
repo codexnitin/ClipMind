@@ -1,5 +1,5 @@
 {
-  "description": "Synthetic 5-minute product engineering sync used to evaluate ClipSage RAG retrieval (Hit@k and MRR). Not derived from a real recording.",
+  "description": "Synthetic 5-minute product engineering sync used to evaluate ClipMind RAG retrieval (Hit@k and MRR). Not derived from a real recording.",
   "segments": [
     {
       "start": 0.0,

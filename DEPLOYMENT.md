@@ -1,6 +1,6 @@
-# ClipSage — Deployment Guide
+# ClipMind — Deployment Guide
 
-This guide covers running **ClipSage** in Docker locally and deploying it safely to a public host.
+This guide covers running **ClipMind** in Docker locally and deploying it safely to a public host.
 
 ---
 
@@ -15,14 +15,14 @@ This guide covers running **ClipSage** in Docker locally and deploying it safely
    docker compose up --build
    ```
 3. Open `http://localhost:8501`.
-   - SQLite history persists in `./data/clipsage.db`.
+   - SQLite history persists in `./data/clipmind.db`.
    - Chroma vector collections persist in `./vector_db/`.
    - Temporary audio files are created inside `/tmp` and deleted after each run.
 
 To run tests or the live RAG retrieval evaluation **inside** the container (especially useful on Windows machines where Smart App Control blocks `scikit-learn` DLLs):
 
 ```bash
-docker compose run --rm clipsage sh -c "pip install --no-cache-dir pytest && python -m pytest && python eval/eval_retrieval.py"
+docker compose run --rm clipmind sh -c "pip install --no-cache-dir pytest && python -m pytest && python eval/eval_retrieval.py"
 ```
 
 ---

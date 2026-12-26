@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from core.errors import ClipSageError
+from core.errors import ClipMindError
 from core.logging_config import get_logger
 from engine import analyze_media, ask_question_with_sources
 
@@ -17,7 +17,7 @@ def main() -> None:
 
     try:
         result = analyze_media(source, language=language)
-    except ClipSageError as exc:
+    except ClipMindError as exc:
         print(f"\nError: {exc}")
         sys.exit(1)
     except Exception:
@@ -33,7 +33,7 @@ def main() -> None:
     print(f"\nOpen Questions:\n{result['open_questions']}")
     print("=" * 60)
 
-    print("\nClipSage — Ask your videos anything (type 'exit' to quit)\n")
+    print("\nClipMind — Ask your videos anything (type 'exit' to quit)\n")
     rag_chain = result["rag_chain"]
     source_url = result.get("source") if result.get("source_type") == "youtube" else None
     while True:
@@ -45,14 +45,14 @@ def main() -> None:
             continue
         try:
             response = ask_question_with_sources(rag_chain, question, source_url=source_url)
-            print(f"\nClipSage: {response['answer']}")
+            print(f"\nClipMind: {response['answer']}")
             if response["sources"]:
                 print("Sources:")
                 for src in response["sources"]:
                     suffix = f" ({src['url']})" if src.get("url") else ""
                     print(f"  - [{src['label']}]{suffix}")
             print()
-        except ClipSageError as exc:
+        except ClipMindError as exc:
             print(f"\nError: {exc}\n")
 
 

@@ -1,4 +1,4 @@
-"""Centralized configuration and safety limits for ClipSage.
+"""Centralized configuration and safety limits for ClipMind.
 
 Values are read lazily from environment variables so overrides placed in `.env`
 take effect even if modules are imported before `load_dotenv()`.
