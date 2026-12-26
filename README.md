@@ -8,6 +8,8 @@ ClipSage is an end-to-end RAG video intelligence app. Paste a YouTube link or up
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB)
 ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B)
 
+**Live Demo:** [clipsage.streamlit.app](https://clipsage.streamlit.app/) *(use **Upload file** if YouTube blocks shared cloud IPs with HTTP 403)*
+
 ---
 
 ## Architecture
@@ -164,7 +166,7 @@ core/
   exporter.py           # In-memory Markdown and PDF (fpdf2) export
 utils/
   audio_processor.py    # Validation, yt-dlp probe/download, FFmpeg WAV, temp cleanup
-tests/                  # Pytest suite (44 mocked unit tests)
+tests/                  # Pytest suite (45 mocked unit tests)
 eval/                   # Synthetic RAG retrieval eval set & Hit@k/MRR script
 .github/workflows/ci.yml # GitHub Actions CI (Python 3.12, FFmpeg, pytest, eval)
 Dockerfile              # Python 3.12-slim + FFmpeg non-root container

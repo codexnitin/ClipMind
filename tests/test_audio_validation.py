@@ -91,3 +91,17 @@ def test_youtube_download_rejects_live_stream():
     ):
         with pytest.raises(errors.ValidationError, match="Live streams"):
             audio_processor.download_youtube_audio("https://youtu.be/abc123", ".")
+
+
+def test_ytdlp_js_opts_falls_back_to_node_when_deno_missing():
+    with patch(
+        "utils.audio_processor.shutil.which",
+        side_effect=lambda name: "/usr/bin/node" if name == "node" else None,
+    ):
+        assert audio_processor._get_ytdlp_js_opts() == {"js_runtimes": {"node": {}}}
+
+    with patch(
+        "utils.audio_processor.shutil.which",
+        side_effect=lambda name: "/usr/local/bin/deno" if name == "deno" else "/usr/bin/node",
+    ):
+        assert audio_processor._get_ytdlp_js_opts() == {}

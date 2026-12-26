@@ -146,12 +146,20 @@ def _normalize_to_wav(input_path: str, output_path: str) -> str:
     return output_path
 
 
+def _get_ytdlp_js_opts() -> dict:
+    """Enable Node.js for yt-dlp-ejs when Deno is not installed (e.g. Streamlit Cloud)."""
+    if shutil.which("deno") is None and shutil.which("node") is not None:
+        return {"js_runtimes": {"node": {}}}
+    return {}
+
+
 def download_youtube_audio(url: str, work_dir: str) -> str:
     """Inspect metadata limits, then download YouTube audio as a 16 kHz mono WAV."""
     _ensure_ffmpeg()
     validated_url = validate_youtube_url(url)
+    js_opts = _get_ytdlp_js_opts()
 
-    probe_opts = {"quiet": True, "no_warnings": True, "noplaylist": True}
+    probe_opts = {"quiet": True, "no_warnings": True, "noplaylist": True, **js_opts}
     try:
         with yt_dlp.YoutubeDL(probe_opts) as ydl:
             info = ydl.extract_info(validated_url, download=False)
@@ -172,6 +180,7 @@ def download_youtube_audio(url: str, work_dir: str) -> str:
         "noplaylist": True,
         "retries": 3,
         "fragment_retries": 3,
+        **js_opts,
         "postprocessors": [
             {
                 "key": "FFmpegExtractAudio",
@@ -194,8 +203,9 @@ def download_youtube_audio(url: str, work_dir: str) -> str:
         msg = str(exc)
         if "403" in msg or "Forbidden" in msg:
             raise ExternalServiceError(
-                "YouTube returned HTTP 403 Forbidden while downloading this video's audio. "
-                "Try a different public video, wait a moment and retry, or upload the audio/video file directly."
+                "YouTube returned HTTP 403 Forbidden for this server's request "
+                "(YouTube often blocks anonymous downloads from shared cloud hosting IPs). "
+                "Please use the Upload file tab with an .mp3/.mp4 clip, or run ClipSage locally via Docker."
             ) from exc
         raise ExternalServiceError(
             f"Failed to download audio from YouTube ({exc})."
