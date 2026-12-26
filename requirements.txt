@@ -2,6 +2,7 @@
 
 # Audio / Video acquisition (`[default]` includes yt-dlp-ejs for YouTube JS challenges)
 yt-dlp[default]>=2025.1.0
+youtube-transcript-api>=1.0.0
 pydub>=0.25.1
 audioop-lts>=0.2.1; python_version >= "3.13"
 

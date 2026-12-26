@@ -767,9 +767,11 @@ hr { border: none !important; border-top: 1px solid var(--border) !important; ma
 ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
 
 @media (max-width: 900px) {
+    .block-container { padding: 1.25rem 0.9rem 2rem 0.9rem !important; }
     .video-header { flex-direction: column; align-items: flex-start; }
     .video-thumb, .video-thumb-placeholder { width: 100%; max-width: 320px; }
     .topbar { flex-direction: column; align-items: flex-start; }
+    .topbar-current { max-width: 240px; }
 }
 </style>
 """,

@@ -3,7 +3,7 @@
 import os
 from collections.abc import Callable
 
-from core.errors import MissingDependencyError, ValidationError
+from core.errors import ExternalServiceError, MissingDependencyError, ValidationError
 from core.extractor import extract_action_items, extract_key_decisions, extract_questions
 from core.history_store import (
     clear_chat_messages,
@@ -28,7 +28,7 @@ from core.summarizer import (
     has_llm_api_key,
     summarize,
 )
-from core.transcriber import transcribe_all_segments
+from core.transcriber import fetch_youtube_captions, transcribe_all_segments
 from core.vector_store import collection_exists, delete_collection
 from utils.audio_processor import is_url, prepare_audio_chunks
 
@@ -77,12 +77,28 @@ def analyze_media(
 
     logger.info("Starting ClipSage analysis (language=%s)", lang)
 
-    with prepare_audio_chunks(source) as chunks:
-        notify("audio", "active")
-        notify("audio", "done")
+    used_captions_fallback = False
+    try:
+        with prepare_audio_chunks(source) as chunks:
+            notify("audio", "active")
+            notify("audio", "done")
 
-        notify("transcript", "active")
-        transcript, segments = transcribe_all_segments(chunks, language=lang)
+            notify("transcript", "active")
+            transcript, segments = transcribe_all_segments(chunks, language=lang)
+            notify("transcript", "done")
+    except ExternalServiceError as exc:
+        if not is_url(source):
+            raise
+        logger.warning("Audio download failed (%s); attempting YouTube captions fallback", exc)
+        caption_result = fetch_youtube_captions(source)
+        if caption_result is None:
+            raise ExternalServiceError(
+                "YouTube blocked audio download and no captions were available for this video. "
+                "Please upload a short audio/video file or try another public video with captions."
+            ) from exc
+        transcript, segments = caption_result
+        used_captions_fallback = True
+        notify("audio", "done")
         notify("transcript", "done")
 
     notify("title", "active")
@@ -133,6 +149,7 @@ def analyze_media(
 
     record["rag_chain"] = rag_chain
     record["chat_history"] = []
+    record["used_captions_fallback"] = used_captions_fallback
     logger.info("ClipSage analysis complete: '%s' (id=%s)", title, analysis_id)
     return record
 

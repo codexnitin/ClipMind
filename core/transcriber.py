@@ -17,7 +17,7 @@ from tenacity import (
 from core.config import RETRYABLE_HTTP_STATUS_CODES, get_api_max_retries
 from core.errors import ExternalServiceError, MissingDependencyError, ValidationError
 from core.logging_config import get_logger
-from core.timestamps import format_transcript_with_timestamps
+from core.timestamps import extract_youtube_video_id, format_transcript_with_timestamps
 
 logger = get_logger("transcriber")
 
@@ -257,6 +257,47 @@ def transcribe_chunk(chunk_path: str, language: str = "english") -> str:
     """Convenience helper returning plain text for one chunk."""
     segments = transcribe_chunk_segments(chunk_path, language=language)
     return " ".join(seg["text"] for seg in segments).strip()
+
+
+def fetch_youtube_captions(url: str) -> tuple[str, list[dict]] | None:
+    """Fetch existing YouTube captions as a fast, zero-RAM fallback when audio download is blocked."""
+    video_id = extract_youtube_video_id(url)
+    if not video_id:
+        return None
+
+    try:
+        from youtube_transcript_api import YouTubeTranscriptApi
+
+        api = YouTubeTranscriptApi()
+        fetched = api.fetch(video_id, languages=["en", "en-US", "en-GB", "hi"])
+    except Exception as exc:
+        logger.warning("YouTube captions fallback unavailable (%s)", type(exc).__name__)
+        return None
+
+    segments: list[dict] = []
+    for snippet in fetched:
+        text = str(getattr(snippet, "text", "")).replace("\n", " ").strip()
+        if not text:
+            continue
+        start = float(getattr(snippet, "start", 0.0))
+        duration = float(getattr(snippet, "duration", 0.0))
+        segments.append(
+            {
+                "start": round(start, 2),
+                "end": round(start + max(0.0, duration), 2),
+                "text": text,
+            }
+        )
+
+    if not segments:
+        return None
+
+    transcript = format_transcript_with_timestamps(segments).strip()
+    if not transcript:
+        return None
+
+    logger.info("Fetched %d YouTube caption segment(s) as fallback", len(segments))
+    return transcript, segments
 
 
 def transcribe_all(chunks: list[str], language: str = "english") -> str:

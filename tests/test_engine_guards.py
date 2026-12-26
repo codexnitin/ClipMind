@@ -92,3 +92,28 @@ def test_open_and_delete_analysis_without_reprocessing(tmp_path, monkeypatch):
         assert engine.delete_analysis(aid) is True
     mock_drop.assert_called_once_with(col)
     assert history_store.get_analysis(aid) is None
+
+
+def test_analyze_media_falls_back_to_youtube_captions_on_download_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "fallback.db"))
+
+    with (
+        patch("engine.prepare_audio_chunks", side_effect=errors.ExternalServiceError("HTTP 403")),
+        patch(
+            "engine.fetch_youtube_captions",
+            return_value=("[00:05] Caption text", [{"start": 5.0, "end": 8.0, "text": "Caption text"}]),
+        ) as mock_captions,
+        patch("engine.generate_title", return_value="Fallback Title"),
+        patch("engine.summarize", return_value="Fallback summary"),
+        patch("engine.extract_action_items", return_value="None"),
+        patch("engine.extract_key_decisions", return_value="None"),
+        patch("engine.extract_questions", return_value="None"),
+        patch("engine.build_rag_chain", return_value=MagicMock()),
+    ):
+        result = engine.analyze_media("https://youtu.be/abc123", language="english")
+
+    mock_captions.assert_called_once_with("https://youtu.be/abc123")
+    assert result["title"] == "Fallback Title"
+    assert result["used_captions_fallback"] is True
+    assert result["segments"][0]["start"] == 5.0

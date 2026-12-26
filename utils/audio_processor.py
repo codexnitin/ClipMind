@@ -203,9 +203,8 @@ def download_youtube_audio(url: str, work_dir: str) -> str:
         msg = str(exc)
         if "403" in msg or "Forbidden" in msg:
             raise ExternalServiceError(
-                "YouTube returned HTTP 403 Forbidden for this server's request "
-                "(YouTube often blocks anonymous downloads from shared cloud hosting IPs). "
-                "Please use the Upload file tab with an .mp3/.mp4 clip, or run ClipSage locally via Docker."
+                "YouTube blocked direct audio download (HTTP 403). "
+                "Please try another public video with captions enabled, or upload an audio/video clip."
             ) from exc
         raise ExternalServiceError(
             f"Failed to download audio from YouTube ({exc})."
