@@ -94,12 +94,39 @@ def test_open_and_delete_analysis_without_reprocessing(tmp_path, monkeypatch):
     assert history_store.get_analysis(aid) is None
 
 
+def test_analyze_media_falls_back_to_gemini_youtube_first(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "gemini_fb.db"))
+
+    with (
+        patch("engine.prepare_audio_chunks", side_effect=errors.ExternalServiceError("HTTP 403")),
+        patch(
+            "engine.transcribe_youtube_with_gemini",
+            return_value=("[00:02] Gemini transcript", [{"start": 2.0, "end": 7.0, "text": "Gemini transcript"}]),
+        ) as mock_gemini_yt,
+        patch("engine.fetch_youtube_captions") as mock_captions,
+        patch("engine.generate_title", return_value="Gemini YT Title"),
+        patch("engine.summarize", return_value="Gemini YT summary"),
+        patch("engine.extract_action_items", return_value="None"),
+        patch("engine.extract_key_decisions", return_value="None"),
+        patch("engine.extract_questions", return_value="None"),
+        patch("engine.build_rag_chain", return_value=MagicMock()),
+    ):
+        result = engine.analyze_media("https://youtu.be/abc123", language="english")
+
+    mock_gemini_yt.assert_called_once_with("https://youtu.be/abc123")
+    mock_captions.assert_not_called()
+    assert result["used_fallback"] == "gemini_youtube"
+    assert result["segments"][0]["start"] == 2.0
+
+
 def test_analyze_media_falls_back_to_youtube_captions_on_download_error(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setenv("DB_PATH", str(tmp_path / "fallback.db"))
 
     with (
         patch("engine.prepare_audio_chunks", side_effect=errors.ExternalServiceError("HTTP 403")),
+        patch("engine.transcribe_youtube_with_gemini", return_value=None),
         patch(
             "engine.fetch_youtube_captions",
             return_value=("[00:05] Caption text", [{"start": 5.0, "end": 8.0, "text": "Caption text"}]),

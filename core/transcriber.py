@@ -1,6 +1,7 @@
 """Transcription with segment timestamps via Whisper (English) or Sarvam AI (Hindi/Hinglish)."""
 
 import os
+import re
 import threading
 
 import requests
@@ -257,6 +258,91 @@ def transcribe_chunk(chunk_path: str, language: str = "english") -> str:
     """Convenience helper returning plain text for one chunk."""
     segments = transcribe_chunk_segments(chunk_path, language=language)
     return " ".join(seg["text"] for seg in segments).strip()
+
+
+_TIMESTAMP_LINE_RE = re.compile(r"^\[(\d{1,2}):(\d{2})(?::(\d{2}))?\]\s*(.+)$")
+
+
+def parse_timestamped_transcript(raw_text: str) -> list[dict]:
+    """Parse `[MM:SS] text` or `[HH:MM:SS] text` lines into timestamped segment dicts."""
+    segments: list[dict] = []
+    for line in str(raw_text or "").splitlines():
+        cleaned = line.strip()
+        if not cleaned:
+            continue
+        match = _TIMESTAMP_LINE_RE.match(cleaned)
+        if not match:
+            continue
+        p1, p2, p3, text = match.groups()
+        if p3 is not None:
+            start = int(p1) * 3600 + int(p2) * 60 + int(p3)
+        else:
+            start = int(p1) * 60 + int(p2)
+        text = text.strip()
+        if not text:
+            continue
+        segments.append({"start": float(start), "end": float(start), "text": text})
+
+    for idx in range(len(segments) - 1):
+        segments[idx]["end"] = max(segments[idx]["start"], segments[idx + 1]["start"])
+    if segments:
+        segments[-1]["end"] = segments[-1]["start"] + 5.0
+    return segments
+
+
+def transcribe_youtube_with_gemini(url: str) -> tuple[str, list[dict]] | None:
+    """Transcribe a public YouTube URL directly via Gemini's native YouTube support.
+
+    Runs on Google's servers, so it works even when cloud hosting IPs are blocked
+    by YouTube (HTTP 403) and even when the video has no captions.
+    """
+    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    video_id = extract_youtube_video_id(url)
+    if not api_key or not video_id:
+        return None
+
+    canonical_url = f"https://www.youtube.com/watch?v={video_id}"
+    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    prompt = (
+        "Provide a verbatim timestamped transcript of all speech in this video, "
+        "one sentence or natural phrase per line, formatted strictly as:\n"
+        "[MM:SS] spoken text\n"
+        "Use [HH:MM:SS] if the video exceeds one hour. Output only the transcript lines."
+    )
+
+    try:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=api_key)
+        logger.info("Transcribing YouTube video directly via Gemini (%s)", model)
+        response = client.models.generate_content(
+            model=model,
+            contents=types.Content(
+                parts=[
+                    types.Part(file_data=types.FileData(file_uri=canonical_url, mime_type="video/mp4")),
+                    types.Part(text=prompt),
+                ]
+            ),
+        )
+        raw_text = (response.text or "").strip()
+    except Exception as exc:
+        logger.warning("Gemini YouTube URL transcription failed (%s)", type(exc).__name__)
+        return None
+
+    if not raw_text:
+        return None
+
+    segments = parse_timestamped_transcript(raw_text)
+    if not segments:
+        segments = [{"start": 0.0, "end": 5.0, "text": raw_text}]
+
+    transcript = format_transcript_with_timestamps(segments).strip()
+    if not transcript:
+        return None
+
+    logger.info("Gemini YouTube URL transcription succeeded (%d segment(s))", len(segments))
+    return transcript, segments
 
 
 def fetch_youtube_captions(url: str) -> tuple[str, list[dict]] | None:

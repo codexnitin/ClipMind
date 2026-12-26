@@ -88,3 +88,16 @@ def test_transcribe_all_rejects_empty_transcript():
         with patch("core.transcriber._get_audio_duration_seconds", return_value=10.0):
             with pytest.raises(errors.ValidationError, match="No speech"):
                 transcriber.transcribe_all_segments(["c0.wav"], language="english")
+
+
+def test_parse_timestamped_transcript():
+    raw = """Here is the transcript:
+[00:05] Hello everyone.
+[01:12] Let us review the roadmap.
+[01:02:03] Final wrap up.
+"""
+    segs = transcriber.parse_timestamped_transcript(raw)
+    assert len(segs) == 3
+    assert segs[0] == {"start": 5.0, "end": 72.0, "text": "Hello everyone."}
+    assert segs[1] == {"start": 72.0, "end": 3723.0, "text": "Let us review the roadmap."}
+    assert segs[2]["start"] == 3723.0

@@ -28,7 +28,11 @@ from core.summarizer import (
     has_llm_api_key,
     summarize,
 )
-from core.transcriber import fetch_youtube_captions, transcribe_all_segments
+from core.transcriber import (
+    fetch_youtube_captions,
+    transcribe_all_segments,
+    transcribe_youtube_with_gemini,
+)
 from core.vector_store import collection_exists, delete_collection
 from utils.audio_processor import is_url, prepare_audio_chunks
 
@@ -77,7 +81,7 @@ def analyze_media(
 
     logger.info("Starting ClipSage analysis (language=%s)", lang)
 
-    used_captions_fallback = False
+    used_fallback: str | None = None
     try:
         with prepare_audio_chunks(source) as chunks:
             notify("audio", "active")
@@ -89,16 +93,25 @@ def analyze_media(
     except ExternalServiceError as exc:
         if not is_url(source):
             raise
-        logger.warning("Audio download failed (%s); attempting YouTube captions fallback", exc)
-        caption_result = fetch_youtube_captions(source)
-        if caption_result is None:
+        logger.warning("Audio download failed (%s); trying Gemini native YouTube URL", exc)
+
+        # Tier 2: Official Gemini native YouTube URL support (no captions or audio download needed)
+        fallback_result = transcribe_youtube_with_gemini(source)
+        if fallback_result is not None:
+            used_fallback = "gemini_youtube"
+        else:
+            # Tier 3: Existing YouTube captions (manual or auto-generated, any language)
+            fallback_result = fetch_youtube_captions(source)
+            if fallback_result is not None:
+                used_fallback = "youtube_captions"
+
+        if fallback_result is None:
             raise ExternalServiceError(
-                "YouTube blocked audio downloads from this cloud server and no captions were available "
-                "for this link. Use the Upload file tab to analyze any video or audio file directly "
-                "(no captions needed)."
+                "Could not process this YouTube link from the cloud server (make sure the video is "
+                "public, not private/age-restricted). You can also use Upload file to analyze any "
+                "audio or video file directly."
             ) from exc
-        transcript, segments = caption_result
-        used_captions_fallback = True
+        transcript, segments = fallback_result
         notify("audio", "done")
         notify("transcript", "done")
 
@@ -150,7 +163,8 @@ def analyze_media(
 
     record["rag_chain"] = rag_chain
     record["chat_history"] = []
-    record["used_captions_fallback"] = used_captions_fallback
+    record["used_fallback"] = used_fallback
+    record["used_captions_fallback"] = used_fallback == "youtube_captions"
     logger.info("ClipSage analysis complete: '%s' (id=%s)", title, analysis_id)
     return record
 

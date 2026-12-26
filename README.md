@@ -8,7 +8,7 @@ ClipSage is an end-to-end RAG video intelligence app. Paste a YouTube link or up
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB)
 ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B)
 
-**Live Demo:** [clipsage.streamlit.app](https://clipsage.streamlit.app/) *(use **Upload file** if YouTube blocks shared cloud IPs with HTTP 403)*
+**Live Demo:** [clipsage.streamlit.app](https://clipsage.streamlit.app/)
 
 ---
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ## Features
 
-- **Dual-source media input:** YouTube URLs (`watch`, `youtu.be`, `shorts`, `live`, `embed`) or uploaded audio/video files (`.mp3`, `.wav`, `.m4a`, `.mp4`, `.mkv`, `.webm`, etc.).
+- **3-tier YouTube ingestion (works on cloud & mobile):** Tries local `yt-dlp` + Whisper first; if cloud IPs hit YouTube `HTTP 403`, automatically falls back to **official Google Gemini native YouTube URL video understanding** (no captions or audio download needed), then `youtube-transcript-api` captions (any language/auto-generated).
 - **Multilingual transcription:** Local **OpenAI Whisper** for English; **Sarvam AI** (`POST https://api.sarvam.ai/speech-to-text`, `model="saaras:v4"`, `mode="translate"`) for Hindi/Hinglish.
 - **Structured notes:** Title, map-reduce summary, action items (owner + deadline), key decisions, and open questions via **LangChain (LCEL)** with a pluggable LLM (**Google Gemini free tier** `gemini-3.5-flash-lite` or **Mistral** `mistral-small-latest`).
 - **Timestamped RAG chat:** Segment-aware chunking preserves exact start/end times in Chroma metadata. Every answer cites retrieved excerpts and generates clickable `t=...s` links for YouTube videos.
@@ -166,7 +166,7 @@ core/
   exporter.py           # In-memory Markdown and PDF (fpdf2) export
 utils/
   audio_processor.py    # Validation, yt-dlp probe/download, FFmpeg WAV, temp cleanup
-tests/                  # Pytest suite (45 mocked unit tests)
+tests/                  # Pytest suite (48 mocked unit tests)
 eval/                   # Synthetic RAG retrieval eval set & Hit@k/MRR script
 .github/workflows/ci.yml # GitHub Actions CI (Python 3.12, FFmpeg, pytest, eval)
 Dockerfile              # Python 3.12-slim + FFmpeg non-root container
